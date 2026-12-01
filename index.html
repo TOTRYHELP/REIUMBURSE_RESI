@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Monitoring Reimburse & Resi</title>
+  <title>UMBULHARJO REIUMBURSE RESI POS</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script>
@@ -116,7 +116,7 @@
     <header class="bg-gradient-to-r from-pnm-blue via-pnm-blueLight to-pnm-green text-white shadow-md sticky top-0 z-30">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">Monitoring Reimburse & Resi</h1>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">UMBULHARJO REIMBURSE RESI POS</h1>
           <p class="text-xs text-blue-100/90 mt-0.5">Rekapitulasi, Preview Bukti & Cetak Laporan Pengiriman</p>
         </div>
 
@@ -351,6 +351,7 @@
 
   <script>
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbz-fpS9iZNn-_WONN5k8nK9GuMe2P7RD837IrkLnhzdbDTUbokGXscX1EXFYiOhMQqn/exec';
+    const DASHBOARD_PUBLIC_URL = 'https://totryhelp.github.io/REIUMBURSE_RESI/';
 
     let allData = [];
     let currentFilteredData = [];
@@ -641,7 +642,9 @@
         </tr>
       `).join('');
 
-      // LEMBAR UTAMA: TABEL RESUME + KETERANGAN REKENING
+      const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(DASHBOARD_PUBLIC_URL)}`;
+
+      // LEMBAR UTAMA: TABEL RESUME + KETERANGAN REKENING + QR & LINK MONITORING
       let html = `
         <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; color: #0f172a;">
           <div style="border-bottom: 2px solid #003B73; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end;">
@@ -688,6 +691,19 @@
               </tr>
             </tfoot>
           </table>
+
+          <!-- QR CODE & LINK DASHBOARD MONITORING -->
+          <div style="margin-top: 16px; padding-top: 12px; border-top: 1px dashed #cbd5e1; display: flex; flex-direction: column; align-items: center; text-align: center; page-break-inside: avoid; break-inside: avoid;">
+            <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px; display: inline-flex; align-items: center; justify-content: center;">
+              <img src="${qrImageUrl}" alt="QR Code Monitoring Reimburse & Resi" style="width: 82px; height: 82px; display: block;" />
+            </div>
+            <div style="margin-top: 6px; font-size: 9.5px; color: #64748b; font-weight: 600;">
+              Scan QR atau akses tautan berikut untuk melihat detail & bukti resi online:
+            </div>
+            <a href="${escapeHtml(DASHBOARD_PUBLIC_URL)}" style="margin-top: 2px; font-size: 10.5px; font-weight: 700; color: #003B73; font-family: monospace; text-decoration: underline;">
+              ${escapeHtml(DASHBOARD_PUBLIC_URL)}
+            </a>
+          </div>
         </div>
       `;
 
@@ -738,7 +754,7 @@
 
       printArea.innerHTML = html;
 
-      // Tunggu semua gambar di printArea selesai dimuat sebelum dialog print dibuka
+      // Tunggu semua gambar (termasuk QR Code) di printArea selesai dimuat sebelum dialog print dibuka
       const imgs = Array.from(printArea.querySelectorAll('img'));
       await Promise.all(imgs.map(img => {
         if (img.complete) return Promise.resolve();
