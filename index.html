@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring Reimburse & Resi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+          colors: {
+            pnm: {
+              blue: '#003B73',
+              blueLight: '#0055A5',
+              green: '#00A859',
+              greenDark: '#008747',
+              bg: '#F4F7FA'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .top-scroll-wrapper {
+      overflow-x: auto;
+      overflow-y: hidden;
+      height: 12px;
+    }
+    .top-scroll-inner {
+      height: 1px;
+    }
+    ::-webkit-scrollbar { height: 7px; width: 7px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #003B73; }
+
+    /* ==================== PRINT PDF STYLING ==================== */
+    @media screen {
+      #printArea {
+        display: none;
+      }
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      #appContainer,
+      #previewModal {
+        display: none !important;
+      }
+      #printArea {
+        display: block !important;
+        width: 100%;
+      }
+      .print-page-break {
+        page-break-before: always;
+        break-before: page;
+      }
+      .receipt-grid-page {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        grid-template-rows: repeat(2, 1fr);
+        gap: 10mm;
+        height: 252mm;
+        box-sizing: border-box;
+      }
+      .receipt-card {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow: hidden;
+        background: #ffffff;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .receipt-img-box {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f8fafc;
+        border-radius: 6px;
+        overflow: hidden;
+        margin-bottom: 6px;
+        min-height: 0;
+      }
+      .receipt-img-box img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+    }
+  </style>
+</head>
+<body class="bg-pnm-bg text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== MAIN APP CONTAINER ==================== -->
+  <div id="appContainer" class="min-h-screen flex flex-col">
+
+    <!-- HEADER (TANPA LOGO) -->
+    <header class="bg-gradient-to-r from-pnm-blue via-pnm-blueLight to-pnm-green text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">Monitoring Reimburse & Resi</h1>
+          <p class="text-xs text-blue-100/90 mt-0.5">Rekapitulasi, Preview Bukti & Cetak Laporan Pengiriman</p>
+        </div>
+
+        <nav class="flex bg-black/20 backdrop-blur-sm p-1 rounded-xl self-start sm:self-auto border border-white/10">
+          <button id="btnTabResume" onclick="switchTab('resume')"
+            class="px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-pnm-blue shadow-sm">
+            📊 Resume Data
+          </button>
+          <button id="btnTabInput" onclick="switchTab('input')"
+            class="px-4 py-2 rounded-lg text-sm font-semibold transition-all text-white/90 hover:text-white">
+            ➕ Input Resi
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
+
+      <!-- ==================== TAB 1: RESUME ==================== -->
+      <section id="tabResume" class="space-y-5">
+
+        <!-- SUMMARY CARDS -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-center justify-between relative overflow-hidden hover:shadow-md transition-shadow">
+            <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-pnm-green"></div>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Reimburse</p>
+              <h2 id="cardTotalReimburse" class="text-2xl sm:text-3xl font-extrabold text-pnm-blue mt-1">Rp 0</h2>
+              <p class="text-xs text-slate-400 mt-1">Akumulasi biaya sesuai filter aktif</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-pnm-green flex items-center justify-center text-2xl shadow-inner">
+              💰
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-center justify-between relative overflow-hidden hover:shadow-md transition-shadow">
+            <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-pnm-blue"></div>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Jumlah Resi</p>
+              <h2 id="cardJumlahResi" class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1">0 Resi</h2>
+              <p class="text-xs text-slate-400 mt-1">Diurutkan dari tanggal terbaru</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-pnm-blue flex items-center justify-center text-2xl shadow-inner">
+              📦
+            </div>
+          </div>
+        </div>
+
+        <!-- FILTER BAR -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
+            <div class="lg:col-span-3">
+              <label class="block text-xs font-bold text-slate-600 mb-1.5">Tanggal Mulai (Start)</label>
+              <input type="date" id="filterStart" onchange="applyFilters()"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pnm-blue/30 focus:border-pnm-blue transition">
+            </div>
+
+            <div class="lg:col-span-3">
+              <label class="block text-xs font-bold text-slate-600 mb-1.5">Tanggal Akhir (Finish)</label>
+              <input type="date" id="filterFinish" onchange="applyFilters()"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pnm-blue/30 focus:border-pnm-blue transition">
+            </div>
+
+            <div class="lg:col-span-3">
+              <label class="block text-xs font-bold text-slate-600 mb-1.5">Filter Nama / Penerima</label>
+              <div class="relative">
+                <input type="text" id="filterNama" list="namaSuggestions" oninput="applyFilters()" placeholder="Ketik atau pilih nama..."
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pnm-green/40 focus:border-pnm-green transition">
+                <datalist id="namaSuggestions"></datalist>
+              </div>
+            </div>
+
+            <div class="lg:col-span-3 flex flex-wrap sm:flex-nowrap gap-2">
+              <button onclick="resetFilters()" title="Reset Filter"
+                class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm py-2 px-3 rounded-xl transition">
+                Reset
+              </button>
+              <button onclick="fetchSheetData()" title="Muat Ulang Data"
+                class="flex-1 bg-pnm-blue hover:bg-pnm-blueLight text-white font-semibold text-sm py-2 px-3 rounded-xl transition flex items-center justify-center gap-1">
+                <span>↻</span> Refresh
+              </button>
+              <button onclick="prepareAndPrintPDF()" id="btnPrintPdf" title="Cetak PDF (1 Hal Resume + 4 Resi/Hal)"
+                class="flex-1 bg-pnm-green hover:bg-pnm-greenDark text-white font-semibold text-sm py-2 px-3.5 rounded-xl transition shadow-sm flex items-center justify-center gap-1.5">
+                <span>🖨️</span> Print PDF
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- DATA TABLE CARD -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-pnm-green"></span>
+              <span class="text-sm font-bold text-pnm-blue">Daftar Reimburse Resi</span>
+            </div>
+            <span id="tableStatus" class="text-xs text-slate-500">Memuat data...</span>
+          </div>
+
+          <div id="topScrollWrapper" class="top-scroll-wrapper bg-slate-50 border-b border-slate-100">
+            <div id="topScrollInner" class="top-scroll-inner"></div>
+          </div>
+
+          <div id="bottomScrollWrapper" class="overflow-x-auto">
+            <table id="dataTable" class="w-full text-left border-collapse min-w-[780px]">
+              <thead>
+                <tr class="bg-slate-50/90 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                  <th class="py-3.5 px-4 font-bold w-14 text-center">No</th>
+                  <th class="py-3.5 px-4 font-bold">Tanggal ↓</th>
+                  <th class="py-3.5 px-4 font-bold">Nama / Tujuan</th>
+                  <th class="py-3.5 px-4 font-bold">Kode Resi</th>
+                  <th class="py-3.5 px-4 font-bold text-right">Biaya</th>
+                  <th class="py-3.5 px-4 font-bold text-center">Bukti Resi</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody" class="divide-y divide-slate-100 text-sm">
+                <tr>
+                  <td colspan="6" class="py-10 text-center text-slate-400">...Memuat Data...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: INPUT RESI ==================== -->
+      <section id="tabInput" class="hidden max-w-2xl mx-auto">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="bg-gradient-to-r from-pnm-blue to-pnm-blueLight px-6 py-4 text-white">
+            <h2 class="text-base font-bold">Form Input Resi Reimburse</h2>
+            <p class="text-xs text-blue-100 mt-0.5">CEK SEBELUM SUBMIT</p>
+          </div>
+
+          <form id="formInputResi" onsubmit="submitResiForm(event)" class="p-6 space-y-5">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">
+                Tanggal Resi <span class="text-red-500">*</span>
+              </label>
+              <input type="date" id="inputTanggal" required
+                class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pnm-blue/30 focus:border-pnm-blue">
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">
+                Tujuan / Penerima <span class="text-red-500">*</span>
+              </label>
+              <input type="text" id="inputNama" list="namaSuggestions" required placeholder="Masukkan nama penerima atau tujuan..."
+                class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pnm-blue/30 focus:border-pnm-blue">
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">
+                Nomor Resi <span class="text-red-500">*</span>
+              </label>
+              <input type="text" id="inputResi" required placeholder="Contoh: JNE1234567890"
+                class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-pnm-blue/30 focus:border-pnm-blue">
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">
+                Biaya (Rp) <span class="text-red-500">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute left-4 top-2.5 text-sm font-semibold text-slate-400">Rp</span>
+                <input type="number" id="inputBiaya" required min="0" step="any" placeholder="0"
+                  class="w-full rounded-xl border border-slate-300 pl-11 pr-4 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-pnm-green/40 focus:border-pnm-green">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">
+                Upload Bukti Resi (Gambar / PDF) <span class="text-red-500">*</span>
+              </label>
+              <div class="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-pnm-green transition bg-slate-50/50">
+                <input type="file" id="inputFile" accept="image/*,application/pdf" required
+                  class="w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-pnm-blue file:text-white hover:file:bg-pnm-blueLight cursor-pointer">
+                <p class="text-xs text-slate-400 mt-2">File akan disimpan otomatis ke Google Drive dan link dicatat di Kolom F</p>
+              </div>
+            </div>
+
+            <div id="formAlert" class="hidden rounded-xl p-3.5 text-sm font-medium"></div>
+
+            <button type="submit" id="btnSubmit"
+              class="w-full bg-pnm-green hover:bg-pnm-greenDark text-white font-bold py-3 px-6 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+              <span>Simpan Data Resi</span>
+            </button>
+          </form>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODAL PREVIEW SEMI FULL SCREEN ==================== -->
+  <div id="previewModal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white w-[94vw] h-[90vh] max-w-6xl rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-700">
+      <div class="bg-pnm-blue text-white px-5 py-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 truncate">
+          <span class="text-lg">🖼️</span>
+          <h3 id="modalTitle" class="text-sm sm:text-base font-bold truncate">Preview Bukti Resi</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="modalExternalLink" href="#" target="_blank" rel="noopener noreferrer"
+            class="bg-pnm-green hover:bg-pnm-greenDark text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+            Buka Tab Baru ↗
+          </a>
+          <button onclick="closePreview()"
+            class="bg-white/15 hover:bg-red-500 text-white w-8 h-8 rounded-lg flex items-center justify-center font-bold transition">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 bg-slate-100 relative overflow-auto flex items-center justify-center">
+        <iframe id="previewFrame" src="" class="w-full h-full border-0 hidden" allow="autoplay"></iframe>
+        <img id="previewImage" src="" alt="Preview Bukti" class="max-w-full max-h-full object-contain hidden p-2" />
+        <div id="previewFallback" class="hidden text-center p-6 max-w-md">
+          <p class="text-sm font-semibold text-slate-700 mb-2">Preview embedded tidak diizinkan oleh sumber link ini.</p>
+          <p class="text-xs text-slate-500 mb-4">Pastikan akses file di Google Drive sudah diatur ke "Anyone with the link" (Viewer), atau buka langsung di tab baru.</p>
+          <a id="fallbackOpenBtn" href="#" target="_blank" rel="noopener noreferrer"
+            class="inline-block bg-pnm-blue hover:bg-pnm-blueLight text-white text-xs font-semibold px-4 py-2 rounded-lg">
+            Buka File di Tab Baru ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PRINT PDF CONTAINER (1 LEMBAR UTAMA + 4 RESI/PAGE) ==================== -->
+  <div id="printArea"></div>
+
+  <script>
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbz-fpS9iZNn-_WONN5k8nK9GuMe2P7RD837IrkLnhzdbDTUbokGXscX1EXFYiOhMQqn/exec';
+
+    let allData = [];
+    let currentFilteredData = [];
+
+    const MONTH_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    const formatRupiah = (angka) => {
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0
+      }).format(angka || 0);
+    };
+
+    // Format Tanggal ke DD MMM YYYY (Contoh: 01 Des 2026)
+    function formatTanggalDDMMMYYYY(isoStr, fallbackDisp) {
+      if (!isoStr) return fallbackDisp || '-';
+      const match = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (match) {
+        const yr = match[1];
+        const moIdx = parseInt(match[2], 10) - 1;
+        const day = match[3];
+        if (moIdx >= 0 && moIdx < 12) {
+          return `${day} ${MONTH_SHORT_ID[moIdx]} ${yr}`;
+        }
+      }
+      return fallbackDisp || isoStr;
+    }
+
+    function switchTab(tab) {
+      const tabResume = document.getElementById('tabResume');
+      const tabInput = document.getElementById('tabInput');
+      const btnResume = document.getElementById('btnTabResume');
+      const btnInput = document.getElementById('btnTabInput');
+
+      if (tab === 'resume') {
+        tabResume.classList.remove('hidden');
+        tabInput.classList.add('hidden');
+        btnResume.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-pnm-blue shadow-sm';
+        btnInput.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all text-white/90 hover:text-white';
+        syncTopScrollbarWidth();
+      } else {
+        tabInput.classList.remove('hidden');
+        tabResume.classList.add('hidden');
+        btnInput.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-pnm-blue shadow-sm';
+        btnResume.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all text-white/90 hover:text-white';
+      }
+    }
+
+    async function fetchSheetData() {
+      const statusEl = document.getElementById('tableStatus');
+      const tbody = document.getElementById('tableBody');
+      statusEl.textContent = 'Mengambil data...';
+
+      try {
+        const response = await fetch(GAS_WEB_APP_URL);
+        const json = await response.json();
+
+        if (json.status === 'success') {
+          allData = json.data || [];
+          populateNameAutocomplete(allData);
+          applyFilters();
+          statusEl.textContent = `Diperbarui: ${new Date().toLocaleTimeString('id-ID')}`;
+        } else {
+          throw new Error(json.message || 'Gagal memuat data');
+        }
+      } catch (err) {
+        statusEl.textContent = 'Gagal memuat data';
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-red-500">Error: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function populateNameAutocomplete(data) {
+      const datalist = document.getElementById('namaSuggestions');
+      const uniqueNames = [...new Set(data.map(item => item.nama).filter(Boolean))].sort();
+      datalist.innerHTML = uniqueNames.map(name => `<option value="${escapeHtml(name)}">`).join('');
+    }
+
+    function applyFilters() {
+      const startDate = document.getElementById('filterStart').value;
+      const finishDate = document.getElementById('filterFinish').value;
+      const keywordNama = document.getElementById('filterNama').value.trim().toLowerCase();
+
+      const filtered = allData.filter(item => {
+        if (startDate && (!item.tanggal || item.tanggal < startDate)) return false;
+        if (finishDate && (!item.tanggal || item.tanggal > finishDate)) return false;
+        if (keywordNama && !item.nama.toLowerCase().includes(keywordNama)) return false;
+        return true;
+      });
+
+      // Urutkan dari tanggal terbaru ke terlama (DESC)
+      filtered.sort((a, b) => {
+        const dateA = a.tanggal || '0000-00-00';
+        const dateB = b.tanggal || '0000-00-00';
+        if (dateB !== dateA) {
+          return dateB.localeCompare(dateA);
+        }
+        return (b.rowNumber || 0) - (a.rowNumber || 0);
+      });
+
+      currentFilteredData = filtered;
+      renderDashboard(filtered);
+    }
+
+    function resetFilters() {
+      document.getElementById('filterStart').value = '';
+      document.getElementById('filterFinish').value = '';
+      document.getElementById('filterNama').value = '';
+      applyFilters();
+    }
+
+    function extractDriveFileId(url) {
+      const patterns = [
+        /\/file\/d\/([a-zA-Z0-9_-]+)/,
+        /\/d\/([a-zA-Z0-9_-]+)/,
+        /[?&]id=([a-zA-Z0-9_-]+)/,
+        /\/thumbnail\?.*id=([a-zA-Z0-9_-]+)/
+      ];
+      for (const pat of patterns) {
+        const m = url.match(pat);
+        if (m && m[1]) return m[1];
+      }
+      return null;
+    }
+
+    function getThumbnailUrl(url) {
+      const driveId = extractDriveFileId(url);
+      if (driveId) {
+        return `https://lh3.googleusercontent.com/d/${driveId}=s220`;
+      }
+      return url;
+    }
+
+    function getHighResImageUrl(url) {
+      const driveId = extractDriveFileId(url);
+      if (driveId) {
+        return `https://lh3.googleusercontent.com/d/${driveId}=s1200`;
+      }
+      return url;
+    }
+
+    function renderDashboard(data) {
+      const totalBiaya = data.reduce((sum, item) => sum + (Number(item.biaya) || 0), 0);
+      document.getElementById('cardTotalReimburse').textContent = formatRupiah(totalBiaya);
+      document.getElementById('cardJumlahResi').textContent = `${data.length} Resi`;
+
+      const tbody = document.getElementById('tableBody');
+      if (data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400">Tidak ada data resi yang sesuai dengan filter.</td></tr>`;
+        syncTopScrollbarWidth();
+        return;
+      }
+
+      tbody.innerHTML = data.map((item, idx) => {
+        const cleanUrl = (item.link || '').trim();
+        const hasLink = /^https?:\/\//i.test(cleanUrl);
+        const labelText = item.resi || item.nama || `Baris ${item.rowNumber || idx + 1}`;
+        const formattedDate = formatTanggalDDMMMYYYY(item.tanggal, item.tanggalDisplay);
+        const thumbSrc = hasLink ? getThumbnailUrl(cleanUrl) : '';
+
+        // Icon gambar kecil (thumbnail) yang bisa diklik untuk membuka semi fullscreen
+        const previewCell = hasLink
+          ? `<div class="flex justify-center">
+               <button type="button"
+                 data-url="${escapeHtml(cleanUrl)}"
+                 data-label="${escapeHtml(labelText)}"
+                 title="Klik untuk memperbesar bukti resi"
+                 class="btn-preview group relative w-12 h-12 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-xs hover:ring-2 hover:ring-pnm-blue hover:scale-105 transition-all cursor-pointer flex items-center justify-center">
+                 <img src="${escapeHtml(thumbSrc)}"
+                      alt="Bukti ${escapeHtml(labelText)}"
+                      loading="lazy"
+                      onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+                      class="w-full h-full object-cover" />
+                 <span class="hidden text-lg text-pnm-blue">🖼️</span>
+                 <div class="absolute inset-0 bg-pnm-blue/0 group-hover:bg-pnm-blue/35 transition flex items-center justify-center">
+                   <span class="opacity-0 group-hover:opacity-100 text-white text-xs font-bold drop-shadow">🔍</span>
+                 </div>
+               </button>
+             </div>`
+          : `<span class="text-xs text-slate-400 italic">-</span>`;
+
+        return `
+          <tr class="hover:bg-blue-50/30 transition">
+            <td class="py-2.5 px-4 text-center text-slate-500 font-medium">${idx + 1}</td>
+            <td class="py-2.5 px-4 whitespace-nowrap font-semibold text-slate-700">${escapeHtml(formattedDate)}</td>
+            <td class="py-2.5 px-4 font-semibold text-slate-800">${escapeHtml(item.nama || '-')}</td>
+            <td class="py-2.5 px-4 font-mono text-xs text-pnm-blue font-bold">${escapeHtml(item.resi || '-')}</td>
+            <td class="py-2.5 px-4 text-right font-bold text-pnm-green whitespace-nowrap">${formatRupiah(item.biaya)}</td>
+            <td class="py-2.5 px-4 text-center whitespace-nowrap">${previewCell}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.btn-preview').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openPreview(btn.getAttribute('data-url'), btn.getAttribute('data-label'));
+        });
+      });
+
+      syncTopScrollbarWidth();
+    }
+
+    function openPreview(url, label) {
+      const modal = document.getElementById('previewModal');
+      const frame = document.getElementById('previewFrame');
+      const img = document.getElementById('previewImage');
+      const fallback = document.getElementById('previewFallback');
+      const title = document.getElementById('modalTitle');
+      const extLink = document.getElementById('modalExternalLink');
+      const fallbackBtn = document.getElementById('fallbackOpenBtn');
+
+      title.textContent = `Bukti Resi: ${label}`;
+      extLink.href = url;
+      fallbackBtn.href = url;
+
+      frame.classList.add('hidden');
+      img.classList.add('hidden');
+      fallback.classList.add('hidden');
+      frame.src = '';
+      img.src = '';
+
+      const driveId = extractDriveFileId(url);
+      if (driveId) {
+        frame.src = `https://drive.google.com/file/d/${driveId}/preview`;
+        frame.classList.remove('hidden');
+      } else if (/\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(url)) {
+        img.src = url;
+        img.classList.remove('hidden');
+        img.onerror = () => {
+          img.classList.add('hidden');
+          frame.src = url;
+          frame.classList.remove('hidden');
+        };
+      } else {
+        frame.src = url;
+        frame.classList.remove('hidden');
+      }
+
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closePreview() {
+      const modal = document.getElementById('previewModal');
+      const frame = document.getElementById('previewFrame');
+      const img = document.getElementById('previewImage');
+      frame.src = '';
+      img.src = '';
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    // ==================== PRINT PDF (1 HALAMAN UTAMA + 4 RESI PER HALAMAN) ====================
+    async function prepareAndPrintPDF() {
+      if (!currentFilteredData || currentFilteredData.length === 0) {
+        alert('Tidak ada data untuk dicetak.');
+        return;
+      }
+
+      const btnPrint = document.getElementById('btnPrintPdf');
+      const originalHtml = btnPrint.innerHTML;
+      btnPrint.disabled = true;
+      btnPrint.innerHTML = `<span class="animate-spin">⏳</span> Menyiapkan...`;
+
+      const printArea = document.getElementById('printArea');
+      const totalBiaya = currentFilteredData.reduce((sum, item) => sum + (Number(item.biaya) || 0), 0);
+
+      const startVal = document.getElementById('filterStart').value;
+      const finishVal = document.getElementById('filterFinish').value;
+      const namaVal = document.getElementById('filterNama').value.trim();
+
+      let periodeText = 'Semua Periode';
+      if (startVal && finishVal) {
+        periodeText = `${formatTanggalDDMMMYYYY(startVal)} s/d ${formatTanggalDDMMMYYYY(finishVal)}`;
+      } else if (startVal) {
+        periodeText = `Mulai ${formatTanggalDDMMMYYYY(startVal)}`;
+      } else if (finishVal) {
+        periodeText = `Sampai ${formatTanggalDDMMMYYYY(finishVal)}`;
+      }
+
+      const tableRowsHtml = currentFilteredData.map((item, idx) => `
+        <tr style="border-bottom: 1px solid #e2e8f0;">
+          <td style="padding: 6px 8px; text-align: center; font-size: 11px;">${idx + 1}</td>
+          <td style="padding: 6px 8px; font-size: 11px; white-space: nowrap;">${escapeHtml(formatTanggalDDMMMYYYY(item.tanggal, item.tanggalDisplay))}</td>
+          <td style="padding: 6px 8px; font-size: 11px; font-weight: 600;">${escapeHtml(item.nama || '-')}</td>
+          <td style="padding: 6px 8px; font-size: 11px; font-family: monospace;">${escapeHtml(item.resi || '-')}</td>
+          <td style="padding: 6px 8px; font-size: 11px; text-align: right; font-weight: 700;">${formatRupiah(item.biaya)}</td>
+        </tr>
+      `).join('');
+
+      // LEMBAR UTAMA: TABEL RESUME + KETERANGAN REKENING
+      let html = `
+        <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; color: #0f172a;">
+          <div style="border-bottom: 2px solid #003B73; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end;">
+            <div>
+              <h1 style="margin: 0; font-size: 18px; font-weight: 800; color: #003B73;">REKAPITULASI REIMBURSE PENGIRIMAN RESI</h1>
+              <p style="margin: 3px 0 0; font-size: 11px; color: #475569;">Periode: <strong>${escapeHtml(periodeText)}</strong>${namaVal ? ` | Filter Nama: <strong>${escapeHtml(namaVal)}</strong>` : ''}</p>
+            </div>
+            <div style="text-align: right; font-size: 10px; color: #64748b;">
+              Dicetak: ${formatTanggalDDMMMYYYY(new Date().toISOString().slice(0, 10))}
+            </div>
+          </div>
+
+          <!-- KETERANGAN REKENING & RINGKASAN -->
+          <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px;">
+            <div>
+              <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 3px;">Keterangan Transfer Reimburse</div>
+              <div style="font-size: 13px; font-weight: 800; color: #003B73;">ABDULLAH MIFTAHULHAQ</div>
+              <div style="font-size: 12px; font-weight: 700; color: #0f172a; margin-top: 1px;">BRI — <span style="font-family: monospace; letter-spacing: 0.5px;">306501012067506</span></div>
+            </div>
+            <div style="text-align: right; border-left: 1px solid #cbd5e1; padding-left: 14px;">
+              <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #64748b;">Total Pengajuan (${currentFilteredData.length} Resi)</div>
+              <div style="font-size: 18px; font-weight: 800; color: #00A859; margin-top: 4px;">${formatRupiah(totalBiaya)}</div>
+            </div>
+          </div>
+
+          <!-- TABEL RESUME -->
+          <table style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1;">
+            <thead>
+              <tr style="background: #003B73; color: #ffffff;">
+                <th style="padding: 7px 8px; font-size: 11px; text-align: center; width: 36px;">No</th>
+                <th style="padding: 7px 8px; font-size: 11px; text-align: left;">Tanggal</th>
+                <th style="padding: 7px 8px; font-size: 11px; text-align: left;">Nama / Tujuan</th>
+                <th style="padding: 7px 8px; font-size: 11px; text-align: left;">Kode Resi</th>
+                <th style="padding: 7px 8px; font-size: 11px; text-align: right;">Biaya</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRowsHtml}
+            </tbody>
+            <tfoot>
+              <tr style="background: #f1f5f9; border-top: 2px solid #003B73;">
+                <td colspan="4" style="padding: 8px; font-size: 11px; font-weight: 800; text-align: right; color: #003B73;">TOTAL REIMBURSE</td>
+                <td style="padding: 8px; font-size: 12px; font-weight: 800; text-align: right; color: #00A859;">${formatRupiah(totalBiaya)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `;
+
+      // LAMPIRAN GAMBAR RESI: 1 PAGE = 4 RESI (GRID 2x2)
+      const itemsWithLink = currentFilteredData.filter(item => item.link && /^https?:\/\//i.test(item.link.trim()));
+      const chunkSize = 4;
+
+      for (let i = 0; i < itemsWithLink.length; i += chunkSize) {
+        const chunk = itemsWithLink.slice(i, i + chunkSize);
+        const pageNum = Math.floor(i / chunkSize) + 1;
+        const totalReceiptPages = Math.ceil(itemsWithLink.length / chunkSize);
+
+        const cardsHtml = chunk.map((item, cIdx) => {
+          const globalIdx = currentFilteredData.indexOf(item) + 1;
+          const imgUrl = getHighResImageUrl(item.link.trim());
+          const tglFormatted = formatTanggalDDMMMYYYY(item.tanggal, item.tanggalDisplay);
+
+          return `
+            <div class="receipt-card">
+              <div class="receipt-img-box">
+                <img src="${escapeHtml(imgUrl)}" alt="Resi ${escapeHtml(item.resi || '')}" />
+              </div>
+              <div style="border-top: 1px solid #e2e8f0; padding-top: 5px; font-size: 10px; line-height: 1.35;">
+                <div style="display: flex; justify-content: space-between; font-weight: 800; color: #003B73;">
+                  <span>#${globalIdx} • ${escapeHtml(item.resi || '-')}</span>
+                  <span style="color: #00A859;">${formatRupiah(item.biaya)}</span>
+                </div>
+                <div style="color: #334155; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                  ${escapeHtml(item.nama || '-')} (${escapeHtml(tglFormatted)})
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        html += `
+          <div class="print-page-break" style="font-family: 'Plus Jakarta Sans', Arial, sans-serif;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #003B73; padding-bottom: 5px; margin-bottom: 8px;">
+              <span style="font-size: 12px; font-weight: 800; color: #003B73;">LAMPIRAN BUKTI RESI PENGIRIMAN</span>
+              <span style="font-size: 10px; color: #64748b;">Halaman Lampiran ${pageNum} dari ${totalReceiptPages}</span>
+            </div>
+            <div class="receipt-grid-page">
+              ${cardsHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      printArea.innerHTML = html;
+
+      // Tunggu semua gambar di printArea selesai dimuat sebelum dialog print dibuka
+      const imgs = Array.from(printArea.querySelectorAll('img'));
+      await Promise.all(imgs.map(img => {
+        if (img.complete) return Promise.resolve();
+        return new Promise(resolve => {
+          img.onload = resolve;
+          img.onerror = resolve;
+          setTimeout(resolve, 4000);
+        });
+      }));
+
+      btnPrint.disabled = false;
+      btnPrint.innerHTML = originalHtml;
+      window.print();
+    }
+
+    async function submitResiForm(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubmit');
+      const alertBox = document.getElementById('formAlert');
+      const fileInput = document.getElementById('inputFile');
+
+      if (!fileInput.files || fileInput.files.length === 0) return;
+      const file = fileInput.files[0];
+
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-spin">⏳</span> Mengunggah & Menyimpan...`;
+      alertBox.classList.add('hidden');
+
+      try {
+        const base64Data = await readFileAsBase64(file);
+        const payload = {
+          tanggal: document.getElementById('inputTanggal').value,
+          nama: document.getElementById('inputNama').value.trim(),
+          resi: document.getElementById('inputResi').value.trim(),
+          biaya: document.getElementById('inputBiaya').value,
+          fileName: `${document.getElementById('inputResi').value.trim()}_${file.name}`,
+          mimeType: file.type,
+          fileData: base64Data
+        };
+
+        const response = await fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const resJson = await response.json();
+
+        if (resJson.status === 'success') {
+          alertBox.className = 'rounded-xl p-3.5 text-sm font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
+          alertBox.textContent = `✅ Berhasil! ${resJson.message}`;
+          alertBox.classList.remove('hidden');
+          document.getElementById('formInputResi').reset();
+          document.getElementById('inputTanggal').valueAsDate = new Date();
+          await fetchSheetData();
+        } else {
+          throw new Error(resJson.message || 'Terjadi kesalahan saat menyimpan');
+        }
+      } catch (err) {
+        alertBox.className = 'rounded-xl p-3.5 text-sm font-medium bg-red-50 text-red-700 border border-red-200';
+        alertBox.textContent = `❌ Gagal: ${err.message}`;
+        alertBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<span>Simpan Data Resi</span>`;
+      }
+    }
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = error => reject(error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"');
+    }
+
+    const topScroll = document.getElementById('topScrollWrapper');
+    const bottomScroll = document.getElementById('bottomScrollWrapper');
+    const topInner = document.getElementById('topScrollInner');
+    const dataTable = document.getElementById('dataTable');
+
+    function syncTopScrollbarWidth() {
+      topInner.style.width = dataTable.scrollWidth + 'px';
+    }
+
+    topScroll.addEventListener('scroll', () => {
+      bottomScroll.scrollLeft = topScroll.scrollLeft;
+    });
+    bottomScroll.addEventListener('scroll', () => {
+      topScroll.scrollLeft = bottomScroll.scrollLeft;
+    });
+    window.addEventListener('resize', syncTopScrollbarWidth);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePreview();
+    });
+
+    document.getElementById('inputTanggal').valueAsDate = new Date();
+    fetchSheetData();
+  </script>
+</body>
+</html>
